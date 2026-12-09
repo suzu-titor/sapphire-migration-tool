@@ -1,25 +1,29 @@
-# <img src="assets/sapphire.svg" width="32" height="32" alt=""> Sapphire Migration Tool
+<p align="center"><img src="assets/logo-128.png" width="72" height="72" alt=""></p>
+<h1 align="center">Sapphire Migration Tool</h1>
+<p align="center">Plan a Windows-to-Linux move, verify your backup, and restore your files locally.</p>
 
-Sapphire is a local Windows-to-Linux migration assistant. It scans and categorizes files, estimates backup storage, creates a verified archive, and restores selected files without overwriting conflicts.
+<p align="center">
+  <a href="STATUS.md"><img alt="Status: Experimental alpha" src="https://img.shields.io/badge/status-experimental_alpha-cba6f7?style=flat-square"></a>
+  <a href="Cargo.toml"><img alt="Built with Rust" src="https://img.shields.io/badge/built_with-Rust-313244?style=flat-square&amp;logo=rust"></a>
+  <a href="#build-and-launch"><img alt="Build from source" src="https://img.shields.io/badge/build-from_source-b4befe?style=flat-square"></a>
+  <a href="https://github.com/suzu-titor/sapphire-migration-tool/issues"><img alt="Report an issue on GitHub" src="https://img.shields.io/badge/GitHub-report_an_issue-313244?style=flat-square&amp;logo=github"></a>
+</p>
 
-**Experimental alpha. Use disposable data for testing.** The full Windows-to-Ubuntu and Windows-to-Linux Mint installation and restoration workflows are pending validation in disposable VMs.
+**Experimental alpha. Use disposable data for testing.** The full Windows-to-Ubuntu and Windows-to-Linux Mint workflows still need end-to-end testing in disposable VMs.
 
-## What works today
+![Sapphire desktop wizard on Windows](docs/screenshots/welcome.jpg)
 
-- A desktop wizard for scan consent, application and file review, backup storage, and verified restoration.
-- Selective backups with SHA-256 verification, resumable copy receipts, and an optional authenticated transport via the CLI.
-- Chromium bookmark export, app compatibility guidance, and opt-in Steam library discovery.
-- ISO verification and read-only Windows drive inventory. Prepare the installation USB using the distribution's official tools.
+[Migration workflow](#migration-workflow) · [Build and launch](#build-and-launch) · [Restore on Linux](#restore-after-the-linux-installation) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-See [implementation status](STATUS.md), [security and limitations](SECURITY.md), and the [changelog](CHANGELOG.md).
+## Migration workflow
 
-![Sapphire's purple welcome screen on Windows](docs/screenshots/welcome.jpg)
+1. **Scan on Windows.** Sapphire checks standard personal folders. Use **Add a drive or folder** on the scan consent screen to include files stored elsewhere. Whole-drive scans skip protected system folders, other Windows profiles, hidden top-level entries, and unavailable or linked files.
+2. **Review your data.** Choose what to bring and check the minimum and recommended backup capacity. Review application compatibility, export Chromium bookmarks, and opt in to Steam library discovery if needed.
+3. **Back up to a separate drive.** **Choose backup storage** sets where Sapphire writes the archive. Sapphire can resume interrupted copies, deduplicates identical files, and verifies the archive with SHA-256. The directory archive uses no compression.
+4. **Prepare a Linux installer USB.** Sapphire can verify an ISO checksum and list Windows drives. Write the installer to a separate USB using the distribution’s official instructions.
+5. **Restore on Linux.** Open the verified archive, pick a destination, and review any conflicts. Sapphire preserves existing files when names collide.
 
-See [Linux selection](docs/screenshots/choose-linux.jpg) and [a verified synthetic archive](docs/screenshots/archive-verified.jpg).
-
-## Scan sources and backup destination
-
-Use **Add a drive or folder** on the scan consent screen to include files outside your standard personal folders. Selecting a drive under **Choose backup storage** only sets the archive destination. Whole-drive scans also skip protected system folders, other Windows profiles, hidden top-level entries, and unavailable or linked files.
+See [Linux selection](docs/screenshots/choose-linux.jpg), [backup verification](docs/screenshots/archive-verified.jpg), and [restore completion](docs/screenshots/restore-complete.jpg) with synthetic data.
 
 ## Build and launch
 
