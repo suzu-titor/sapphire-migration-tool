@@ -662,16 +662,7 @@ impl App {
         ui.add_space(4.0);
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(section_title("Additional drives and folders").color(colors.text));
-                    ui.label(
-                        supporting(
-                            "Include personal archives or workspaces stored on secondary drives.",
-                        )
-                        .color(colors.muted),
-                    );
-                });
+                ui.label(section_title("Additional drives and folders").color(colors.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .add(secondary_button(ui, "Add a drive or folder…"))
@@ -708,6 +699,11 @@ impl App {
                     }
                 });
             });
+            ui.add_space(2.0);
+            ui.label(
+                supporting("Include personal archives or workspaces stored on secondary drives.")
+                    .color(colors.muted),
+            );
 
             if !self.additional_roots.is_empty() {
                 ui.add_space(6.0);
@@ -1081,26 +1077,17 @@ impl App {
                         let app = &self.applications[app_index];
                         let (badge_label, tone) = compatibility_badge(app.compatibility);
                         ui.horizontal(|ui| {
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 2.0;
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.label(
-                                        RichText::new(&app.name)
-                                            .font(FontId::new(14.5, display_family()))
-                                            .color(colors.text),
-                                    );
-                                    if let Some(version) = &app.version {
-                                        ui.label(mono_caption(version).color(colors.muted));
-                                    }
-                                    if let Some(publisher) = &app.publisher {
-                                        ui.label(
-                                            supporting(format!("· {publisher}"))
-                                                .color(colors.muted),
-                                        );
-                                    }
-                                });
-                                ui.label(supporting(&app.guidance).color(colors.text_secondary));
-                            });
+                            ui.label(
+                                RichText::new(&app.name)
+                                    .font(FontId::new(14.5, display_family()))
+                                    .color(colors.text),
+                            );
+                            if let Some(version) = &app.version {
+                                ui.label(mono_caption(version).color(colors.muted));
+                            }
+                            if let Some(publisher) = &app.publisher {
+                                ui.label(supporting(format!("· {publisher}")).color(colors.muted));
+                            }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -1108,6 +1095,8 @@ impl App {
                                 },
                             );
                         });
+                        ui.add_space(2.0);
+                        ui.label(supporting(&app.guidance).color(colors.text_secondary));
                         if pos + 1 < slice_len {
                             hairline(ui);
                         }
@@ -1846,14 +1835,7 @@ impl App {
             ui.add_space(4.0);
             card(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.label(section_title("Physical disk inventory").color(colors.text));
-                        ui.label(
-                            supporting("Distinguish your internal system drive, backup drive, and USB target.")
-                                .color(colors.muted),
-                        );
-                    });
+                    ui.label(section_title("Physical disk inventory").color(colors.text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .add(secondary_button(
@@ -1871,6 +1853,13 @@ impl App {
                         }
                     });
                 });
+                ui.add_space(2.0);
+                ui.label(
+                    supporting(
+                        "Distinguish your internal system drive, backup drive, and USB target.",
+                    )
+                    .color(colors.muted),
+                );
 
                 if !self.disks.is_empty() {
                     ui.add_space(8.0);
@@ -1890,33 +1879,24 @@ impl App {
                                 ("Connected storage", Tone::Neutral)
                             };
 
+                        let details = if disk.serial.is_empty() {
+                            format!("{} · {} · {}", size(disk.capacity), disk.bus, disk.health)
+                        } else {
+                            format!(
+                                "{} · {} · {} · Serial {}",
+                                size(disk.capacity),
+                                disk.bus,
+                                disk.health,
+                                disk.serial
+                            )
+                        };
                         ui.horizontal(|ui| {
                             drive_icon(ui, colors.text_secondary);
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 2.0;
-                                ui.label(
-                                    RichText::new(format!("Disk {} · {}", disk.number, disk.model))
-                                        .font(FontId::new(14.0, display_family()))
-                                        .color(colors.text),
-                                );
-                                let details = if disk.serial.is_empty() {
-                                    format!(
-                                        "{} · {} · {}",
-                                        size(disk.capacity),
-                                        disk.bus,
-                                        disk.health
-                                    )
-                                } else {
-                                    format!(
-                                        "{} · {} · {} · Serial {}",
-                                        size(disk.capacity),
-                                        disk.bus,
-                                        disk.health,
-                                        disk.serial
-                                    )
-                                };
-                                ui.label(mono_caption(details).color(colors.muted));
-                            });
+                            ui.label(
+                                RichText::new(format!("Disk {} · {}", disk.number, disk.model))
+                                    .font(FontId::new(14.0, display_family()))
+                                    .color(colors.text),
+                            );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -1924,6 +1904,8 @@ impl App {
                                 },
                             );
                         });
+                        ui.add_space(2.0);
+                        ui.label(mono_caption(details).color(colors.muted));
                         if pos + 1 < disk_count {
                             hairline(ui);
                         }
@@ -2306,22 +2288,10 @@ impl App {
 
         subtle_card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(section_title("Browser bookmarks").color(colors.text));
-                    ui.label(
-                        supporting(
-                            "Convert a restored Chromium, Chrome, Edge, or Brave Bookmarks file into standard HTML for import on Linux.",
-                        )
-                        .color(colors.muted),
-                    );
-                });
+                ui.label(section_title("Browser bookmarks").color(colors.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add(secondary_button(
-                            ui,
-                            "Export restored browser bookmarks…",
-                        ))
+                        .add(secondary_button(ui, "Export restored browser bookmarks…"))
                         .clicked()
                     {
                         let input = rfd::FileDialog::new()
@@ -2344,6 +2314,13 @@ impl App {
                     }
                 });
             });
+            ui.add_space(4.0);
+            ui.label(
+                supporting(
+                    "Convert a restored Chromium, Chrome, Edge, or Brave Bookmarks file into standard HTML for import on Linux.",
+                )
+                .color(colors.muted),
+            );
         });
 
         ui.add_space(8.0);
