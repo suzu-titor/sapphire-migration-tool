@@ -21,11 +21,11 @@ $list = @(
     try {
       if ($drive.IsReady) {
         [pscustomobject]@{
-          root = $drive.RootDirectory.FullName
-          label = $drive.VolumeLabel
-          filesystem = $drive.DriveFormat
-          available = $drive.AvailableFreeSpace
-          capacity = $drive.TotalSize
+          root = [string]$drive.RootDirectory.FullName
+          label = [string]$drive.VolumeLabel
+          filesystem = [string]$drive.DriveFormat
+          available = [uint64]$drive.AvailableFreeSpace
+          capacity = [uint64]$drive.TotalSize
         }
       }
     } catch {}
@@ -52,7 +52,20 @@ pub struct Disk {
     pub health: String,
     pub capacity: u64,
     pub system: bool,
+    #[serde(default, deserialize_with = "deserialize_non_null_strings")]
     pub access_paths: Vec<String>,
+}
+
+fn deserialize_non_null_strings<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Vec::<Option<String>>::deserialize(deserializer)?;
+    Ok(raw
+        .into_iter()
+        .flatten()
+        .filter(|path| !path.is_empty())
+        .collect())
 }
 
 #[cfg(windows)]
@@ -63,22 +76,24 @@ $list = @(
   foreach ($disk in (Get-Disk -ErrorAction Stop)) {
     $paths = @(
       foreach ($partition in (Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue)) {
-        $partition.AccessPaths
+        foreach ($ap in $partition.AccessPaths) {
+          if ($ap) { [string]$ap }
+        }
       }
     )
     [pscustomobject]@{
-      number = $disk.Number
+      number = [uint32]$disk.Number
       model = [string]$disk.FriendlyName
       serial = ([string]$disk.SerialNumber).Trim()
       bus = [string]$disk.BusType
       health = [string]$disk.HealthStatus
-      capacity = $disk.Size
+      capacity = [uint64]$disk.Size
       system = [bool]($disk.IsBoot -or $disk.IsSystem)
       access_paths = $paths
     }
   }
 )
-ConvertTo-Json -InputObject $list -Compress
+ConvertTo-Json -InputObject $list -Depth 4 -Compress
 "#;
     Ok(serde_json::from_slice(&powershell(script)?)?)
 }
@@ -89,18 +104,20 @@ pub fn physical_disks() -> std::io::Result<Vec<Disk>> {
 }
 
 pub fn disk_containing(disks: &[Disk], path: &std::path::Path) -> Option<u32> {
-    let path = path.to_str()?.replace('\\', "/").to_lowercase();
+    let raw = path.to_str()?.replace('\\', "/").to_lowercase();
+    let path = raw.strip_prefix("//?/").unwrap_or(&raw);
     let mut best_match = None::<(usize, u32)>;
     for disk in disks {
         for mount in &disk.access_paths {
-            let mount = mount
-                .replace('\\', "/")
-                .trim_end_matches('/')
-                .to_lowercase();
+            let mount_raw = mount.replace('\\', "/").to_lowercase();
+            let mount = mount_raw
+                .strip_prefix("//?/")
+                .unwrap_or(&mount_raw)
+                .trim_end_matches('/');
             if !mount.is_empty()
                 && path
-                    .strip_prefix(&mount)
-                    .is_some_and(|rest| rest.starts_with('/'))
+                    .strip_prefix(mount)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
                 && best_match.is_none_or(|(length, _)| mount.len() > length)
             {
                 best_match = Some((mount.len(), disk.number));
@@ -108,6 +125,43 @@ pub fn disk_containing(disks: &[Disk], path: &std::path::Path) -> Option<u32> {
         }
     }
     best_match.map(|(_, number)| number)
+}
+
+/// Reports whether `path` resides on the host Windows system drive (e.g. `C:`).
+pub fn is_on_system_drive(path: &std::path::Path) -> bool {
+    #[cfg(windows)]
+    {
+        let Some(system_drive) = std::env::var_os("SystemDrive") else {
+            return false;
+        };
+        let Some(system_drive) = system_drive.to_str() else {
+            return false;
+        };
+        path_is_on_drive(path, system_drive)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        false
+    }
+}
+
+#[cfg(any(windows, test))]
+fn path_is_on_drive(path: &std::path::Path, drive: &str) -> bool {
+    let Some(raw) = path.to_str() else {
+        return false;
+    };
+    let normalized = raw.replace('\\', "/").to_lowercase();
+    let stripped = normalized.strip_prefix("//?/").unwrap_or(&normalized);
+    let drive = drive
+        .trim()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_lowercase();
+    !drive.is_empty()
+        && stripped
+            .strip_prefix(&drive)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 #[cfg(windows)]
@@ -159,5 +213,33 @@ mod tests {
             disk_containing(&disks, Path::new(r"Z:\Sapphire Migration")),
             None
         );
+        assert_eq!(
+            disk_containing(&disks, Path::new(r"\\?\D:\Sapphire Migration")),
+            Some(1)
+        );
+        assert_eq!(disk_containing(&disks, Path::new(r"D:")), Some(1));
+    }
+
+    #[test]
+    fn deserializes_disks_with_null_partition_access_paths() {
+        let disks: Vec<Disk> = serde_json::from_str(r#"[
+            {"number":0,"model":"Fixture NVMe","serial":"","bus":"NVMe","health":"Healthy","capacity":512000,"system":true,"access_paths":[null,"","C:\\","\\\\?\\Volume{00000000-0000-0000-0000-000000000000}\\"]}
+        ]"#).unwrap();
+        assert_eq!(disks.len(), 1);
+        assert_eq!(disks[0].access_paths.len(), 2);
+        assert_eq!(
+            disk_containing(&disks, Path::new(r"C:\Sapphire Migration")),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn detects_paths_on_system_drive() {
+        assert!(path_is_on_drive(Path::new(r"C:\Sapphire Migration"), "C:"));
+        assert!(path_is_on_drive(
+            Path::new(r"\\?\c:\Users\test\Sapphire Migration"),
+            "C:"
+        ));
+        assert!(!path_is_on_drive(Path::new(r"D:\Sapphire Migration"), "C:"));
     }
 }

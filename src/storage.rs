@@ -154,11 +154,12 @@ pub fn backup_with_metadata(
                 && previous.modified == modified
                 && valid_digest(&previous.sha256)
             {
-                let (size, digest) = stream(&mut source, None, before.len(), cancel, &mut advance)?;
+                let (size, digest) = stream(&mut source, None, before.len(), cancel, |_| {})?;
                 if size == previous.size && digest == previous.sha256 {
                     match open_regular(&object_path(&objects, &digest)) {
                         Ok(mut existing) => {
                             check_content(&mut existing, previous, cancel, |_| {})?;
+                            advance(size);
                             reused = Some(previous.clone());
                         }
                         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -168,6 +169,7 @@ pub fn backup_with_metadata(
             }
         }
 
+        let was_reused = reused.is_some();
         let record = if let Some(record) = reused {
             record
         } else {
@@ -207,10 +209,14 @@ pub fn backup_with_metadata(
             )));
         }
 
-        if previous.is_none() {
-            match write_json(&journal, &receipt, &record, 128 * 1024) {
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-                outcome => outcome?,
+        if !was_reused {
+            if previous.is_some() {
+                write_json_replace(&journal, &receipt, &record, 128 * 1024)?;
+            } else {
+                match write_json(&journal, &receipt, &record, 128 * 1024) {
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                    outcome => outcome?,
+                }
             }
         }
         records.push(record);
@@ -689,6 +695,23 @@ pub(crate) fn write_json<T: Serialize>(
     value: &T,
     limit: u64,
 ) -> io::Result<()> {
+    let staged = stage_json(directory, value, limit)?;
+    publish(staged, target)
+}
+
+fn write_json_replace<T: Serialize>(
+    directory: &Path,
+    target: &Path,
+    value: &T,
+    limit: u64,
+) -> io::Result<()> {
+    let staged = stage_json(directory, value, limit)?;
+    staged.as_file().sync_all()?;
+    staged.persist(target).map_err(|failure| failure.error)?;
+    sync_parent(target)
+}
+
+fn stage_json<T: Serialize>(directory: &Path, value: &T, limit: u64) -> io::Result<NamedTempFile> {
     let staged = NamedTempFile::new_in(directory)?;
     let mut buffer = io::BufWriter::new(staged.as_file());
     serde_json::to_writer(&mut buffer, value).map_err(io::Error::other)?;
@@ -699,7 +722,7 @@ pub(crate) fn write_json<T: Serialize>(
             "Archive metadata exceeds the supported size limit",
         ));
     }
-    publish(staged, target)
+    Ok(staged)
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path, limit: u64) -> io::Result<T> {
@@ -723,22 +746,29 @@ fn valid_digest(digest: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
+/// Checks whether a logical migration path is portable across Windows and Linux.
+pub fn is_valid_portable_path(path: &Path) -> bool {
+    portable_path::encode(path).is_ok()
+}
+
 fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a Path>) -> io::Result<()> {
     let mut files = HashSet::new();
     for path in paths {
         let portable = portable_path::encode(path)?.to_lowercase();
         if !files.insert(portable) {
-            return Err(invalid_input(
-                "Archive contains duplicate or case-colliding paths",
-            ));
+            return Err(invalid_input(format!(
+                "Archive contains duplicate or case-colliding path: {}",
+                path.display()
+            )));
         }
     }
     for file in &files {
         for (index, _) in file.match_indices('/') {
             if files.contains(&file[..index]) {
-                return Err(invalid_input(
-                    "A file conflicts with a directory in the archive",
-                ));
+                return Err(invalid_input(format!(
+                    "A file conflicts with a directory in the archive: {}",
+                    &file[..index]
+                )));
             }
         }
     }
@@ -976,5 +1006,92 @@ mod tests {
         let report = restore(&archive, &destination, &active, |_| {}).unwrap();
         assert_eq!(report.conflicts, vec![relative]);
         assert_eq!(fs::read(&outside).unwrap(), b"keep outside fixture");
+    }
+
+    #[test]
+    fn resumes_when_first_file_changed_and_deduplicates_identical_objects() {
+        let fixture_root = tempfile::tempdir().unwrap();
+        let root = fixture_root.path();
+        let first = fixture(root, "01.txt", b"initial");
+        let second = fixture(root, "02.txt", b"updated");
+        let archive = root.join("archive");
+        let cancel = AtomicBool::new(false);
+
+        let err = backup(&archive, &[first.clone(), second.clone()], &cancel, |ev| {
+            if ev.phase == Phase::Backup && ev.completed_files == 1 {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+
+        // Modify first file to match second file's content before resuming.
+        fs::write(&first.source, b"updated").unwrap();
+        cancel.store(false, Ordering::Relaxed);
+        let mut max_backup_bytes = 0;
+        let manifest = backup(&archive, &[first.clone(), second.clone()], &cancel, |ev| {
+            if ev.phase == Phase::Backup {
+                max_backup_bytes = max_backup_bytes.max(ev.processed_bytes);
+            }
+        })
+        .unwrap();
+        assert_eq!(manifest.files.len(), 2);
+        assert_eq!(manifest.files[0].sha256, manifest.files[1].sha256);
+        assert_eq!(max_backup_bytes, 14);
+
+        let destination = root.join("restored");
+        let report = restore(&archive, &destination, &cancel, |_| {}).unwrap();
+        assert_eq!(report.restored, 2);
+        assert_eq!(
+            fs::read(destination.join(&first.relative_path)).unwrap(),
+            b"updated"
+        );
+        assert_eq!(
+            fs::read(destination.join(&second.relative_path)).unwrap(),
+            b"updated"
+        );
+    }
+
+    #[test]
+    fn rejects_hostile_manifests_during_verify_and_restore() {
+        let fixture_root = tempfile::tempdir().unwrap();
+        let root = fixture_root.path();
+        let active = AtomicBool::new(false);
+        let valid_hash = format!("{:x}", Sha256::digest(b"ok"));
+
+        let cases = [
+            // Path traversal
+            format!(
+                r#"{{"version":1,"files":[{{"relative_path":"../escape.txt","size":2,"sha256":"{valid_hash}","modified":null}}],"metadata":null}}"#
+            ),
+            // Unsupported version
+            format!(
+                r#"{{"version":2,"files":[{{"relative_path":"Documents/a.txt","size":2,"sha256":"{valid_hash}","modified":null}}],"metadata":null}}"#
+            ),
+            // Uppercase SHA-256
+            format!(
+                r#"{{"version":1,"files":[{{"relative_path":"Documents/a.txt","size":2,"sha256":"{}","modified":null}}],"metadata":null}}"#,
+                valid_hash.to_uppercase()
+            ),
+            // Out-of-range nanoseconds
+            format!(
+                r#"{{"version":1,"files":[{{"relative_path":"Documents/a.txt","size":2,"sha256":"{valid_hash}","modified":{{"seconds":100,"nanoseconds":1000000000}}}}],"metadata":null}}"#
+            ),
+        ];
+
+        for (index, manifest_json) in cases.iter().enumerate() {
+            let archive = root.join(format!("hostile-{index}"));
+            let objects = archive.join("objects").join(&valid_hash[..2]);
+            fs::create_dir_all(&objects).unwrap();
+            fs::write(objects.join(&valid_hash), b"ok").unwrap();
+            fs::write(archive.join(MANIFEST), manifest_json).unwrap();
+            let dst = root.join(format!("dst-{index}"));
+            assert!(verify(&archive, &active, |_| {}).is_err(), "case {index}");
+            assert!(
+                restore(&archive, &dst, &active, |_| {}).is_err(),
+                "case {index}"
+            );
+            assert!(!dst.exists(), "case {index} created destination");
+        }
     }
 }

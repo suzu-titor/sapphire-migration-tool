@@ -90,24 +90,20 @@ fn run(arguments: Arguments) -> io::Result<()> {
             );
         }
         Command::Backup { source, archive } => {
-            if archive.exists() && archive.canonicalize()?.starts_with(source.canonicalize()?) {
+            let source_path = std::path::absolute(&source)?;
+            if !source_path.is_dir() {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "Select an existing source directory.",
+                ));
+            }
+            let canonical_source = source_path.canonicalize()?;
+            let planned_archive = prospective_path(&archive)?;
+            if planned_archive.starts_with(&canonical_source) {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     "Select an archive outside the source tree.",
                 ));
-            }
-            if let Some(parent) = archive.parent() {
-                let parent = if parent.as_os_str().is_empty() {
-                    std::path::Path::new(".")
-                } else {
-                    parent
-                };
-                if parent.canonicalize()?.starts_with(source.canonicalize()?) {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        "Select an archive outside the source tree.",
-                    ));
-                }
             }
             let report = scan_folder(source, &cancel)?;
             if report.skipped > 0 {
@@ -225,6 +221,23 @@ fn run(arguments: Arguments) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+fn prospective_path(path: &std::path::Path) -> io::Result<PathBuf> {
+    let absolute = std::path::absolute(path)?;
+    for ancestor in absolute.ancestors() {
+        if ancestor.exists() {
+            let canonical = ancestor.canonicalize()?;
+            let suffix = absolute
+                .strip_prefix(ancestor)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+            return Ok(canonical.join(suffix));
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::NotFound,
+        "Archive volume unavailable.",
+    ))
 }
 
 fn scan_folder(source: PathBuf, cancel: &AtomicBool) -> io::Result<scanner::ScanReport> {

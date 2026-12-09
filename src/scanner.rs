@@ -469,6 +469,7 @@ pub fn scan(
 ) -> ScanReport {
     let mut report = ScanReport::default();
     let mut sources = HashSet::new();
+    let mut destinations = HashSet::new();
     let mut bytes = 0u64;
     for root in roots {
         if canceled.load(Ordering::Relaxed) {
@@ -540,16 +541,26 @@ pub fn scan(
                 report.skipped += 1;
                 continue;
             }
-            if sources.insert(path.clone()) {
-                bytes = bytes.saturating_add(metadata.len());
-                report.files.push(ScannedFile {
-                    source: path,
-                    destination,
-                    bytes: metadata.len(),
-                    category: root.category,
-                });
-                progress(report.files.len() as u64, bytes);
+            let source_key = normalized_source_key(&path);
+            if !sources.insert(source_key) {
+                continue;
             }
+            let destination_key = destination
+                .to_string_lossy()
+                .replace('\\', "/")
+                .to_lowercase();
+            if !destinations.insert(destination_key) {
+                report.skipped += 1;
+                continue;
+            }
+            bytes = bytes.saturating_add(metadata.len());
+            report.files.push(ScannedFile {
+                source: path,
+                destination,
+                bytes: metadata.len(),
+                category: root.category,
+            });
+            progress(report.files.len() as u64, bytes);
         }
     }
     report.canceled |= canceled.load(Ordering::Relaxed);
@@ -559,14 +570,14 @@ pub fn scan(
 /// Names an explicitly selected filesystem root without relying on a final path component.
 pub fn additional_destination(source: &Path) -> Option<PathBuf> {
     let mut destination = PathBuf::from("Additional folders");
+    #[cfg(windows)]
     if let Some(name) = source.file_name() {
         destination.push(name);
     } else {
-        #[cfg(windows)]
         destination.push(format!("Drive {}", windows_drive_letter(source)?));
-        #[cfg(not(windows))]
-        return None;
     }
+    #[cfg(not(windows))]
+    destination.push(source.file_name()?);
     safe_destination(&destination).then_some(destination)
 }
 
@@ -609,15 +620,20 @@ fn protected_drive_entry(path: &Path, attributes: u32) -> bool {
         })
 }
 
+fn normalized_source_key(path: &Path) -> String {
+    #[cfg(windows)]
+    {
+        let raw = path.to_string_lossy().replace('/', "\\");
+        raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_string_lossy().into_owned()
+    }
+}
+
 fn safe_destination(path: &Path) -> bool {
-    path.components().next().is_some()
-        && path.components().all(|component| {
-            let Component::Normal(part) = component else {
-                return false;
-            };
-            part.to_str()
-                .is_some_and(|part| !part.chars().any(|c| matches!(c, '/' | '\\' | ':')))
-        })
+    crate::storage::is_valid_portable_path(path)
 }
 
 fn safe_metadata(path: &Path) -> Option<Metadata> {
@@ -764,5 +780,37 @@ mod tests {
         assert_eq!(report.skipped, 1);
         canceled.store(true, Ordering::Relaxed);
         assert!(scan(&[root], &canceled, |_, _| unreachable!()).canceled);
+    }
+
+    #[test]
+    fn skips_non_portable_and_colliding_destinations_without_blocking_backup() {
+        let fixture = tempfile::tempdir().unwrap();
+        let root_a = fixture.path().join("a");
+        let root_b = fixture.path().join("b");
+        fs::create_dir_all(&root_a).unwrap();
+        fs::create_dir_all(&root_b).unwrap();
+        fs::write(root_a.join("Notes.txt"), b"from a").unwrap();
+        fs::write(root_b.join("notes.txt"), b"from b").unwrap();
+        let roots = [
+            ScanRoot::new(
+                fs::canonicalize(&root_a).unwrap(),
+                "Documents",
+                Category::Personal,
+            ),
+            ScanRoot::new(
+                fs::canonicalize(&root_b).unwrap(),
+                "Documents",
+                Category::Personal,
+            ),
+            ScanRoot::new(
+                fs::canonicalize(&root_a).unwrap(),
+                "CON.txt",
+                Category::Personal,
+            ),
+        ];
+        let canceled = AtomicBool::new(false);
+        let report = scan(&roots, &canceled, |_, _| {});
+        assert_eq!(report.files.len(), 1);
+        assert_eq!(report.skipped, 2);
     }
 }

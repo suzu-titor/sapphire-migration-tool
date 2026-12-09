@@ -1,7 +1,6 @@
 use crate::scanner::{Category, ScannedFile};
-use crate::storage::BackupInput;
+use crate::storage::{self, BackupInput};
 use sha2::{Digest, Sha256};
-use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,7 +31,7 @@ pub fn iso_checksum(
             "Enter a 64-digit SHA-256 checksum from the authenticated publisher checksum list.",
         ));
     }
-    let mut image = File::open(image)?;
+    let mut image = storage::open_regular(image)?;
     let metadata = image.metadata()?;
     if !metadata.is_file() {
         return Err(io::Error::new(
@@ -47,7 +46,10 @@ pub fn iso_checksum(
         if canceled.load(Ordering::Relaxed) {
             return Err(io::ErrorKind::Interrupted.into());
         }
-        let count = image.read(&mut buffer)?;
+        let count = match image.read(&mut buffer) {
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
         if count == 0 {
             break;
         }
@@ -118,14 +120,8 @@ pub fn signed_iso_checksum(
 
 #[cfg(target_os = "linux")]
 fn bounded_read(path: &Path, maximum: u64) -> io::Result<Vec<u8>> {
-    if !path.metadata()?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "Choose a regular publisher verification file.",
-        ));
-    }
     let mut contents = Vec::new();
-    File::open(path)?
+    storage::open_regular(path)?
         .take(maximum + 1)
         .read_to_end(&mut contents)?;
     if contents.len() as u64 > maximum {
@@ -255,5 +251,29 @@ mod tests {
         assert_eq!(checksum_for(&list, "test.iso").unwrap(), digest);
         assert!(checksum_for(&list, "../test.iso").is_err());
         assert!(checksum_for(&format!("{list}{digest}  test.iso\n"), "test.iso").is_err());
+    }
+
+    #[test]
+    fn iso_checksum_validates_digest_and_supports_cancellation() {
+        let fixture = tempfile::tempdir().unwrap();
+        let image = fixture.path().join("synthetic.iso");
+        std::fs::write(&image, b"synthetic iso payload").unwrap();
+        let expected = format!("{:x}", Sha256::digest(b"synthetic iso payload"));
+        let cancel = AtomicBool::new(false);
+        let mut last_progress = (0, 0);
+        iso_checksum(&image, &expected.to_uppercase(), &cancel, |done, total| {
+            last_progress = (done, total);
+        })
+        .unwrap();
+        assert_eq!(last_progress, (21, 21));
+        assert!(iso_checksum(&image, &"0".repeat(64), &cancel, |_, _| {}).is_err());
+        assert!(iso_checksum(&image, "too-short", &cancel, |_, _| {}).is_err());
+        cancel.store(true, Ordering::Relaxed);
+        assert_eq!(
+            iso_checksum(&image, &expected, &cancel, |_, _| {})
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::Interrupted
+        );
     }
 }

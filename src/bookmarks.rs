@@ -1,5 +1,5 @@
+use crate::storage;
 use serde::Deserialize;
-use std::fs::File;
 use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
 
@@ -21,10 +21,13 @@ struct Roots {
 #[serde(tag = "type", rename_all = "lowercase")]
 enum Node {
     Folder {
+        #[serde(default)]
         name: String,
+        #[serde(default)]
         children: Vec<Node>,
     },
     Url {
+        #[serde(default)]
         name: String,
         url: String,
     },
@@ -34,7 +37,7 @@ enum Node {
 
 /// Converts a Chromium-family Bookmarks file to HTML for manual browser import.
 pub fn export_bookmarks(source: &Path, output: &Path) -> io::Result<usize> {
-    let input = File::open(source)?;
+    let input = storage::open_regular(source)?;
     let metadata = input.metadata()?;
     if !metadata.is_file() || metadata.len() > MAX_BOOKMARK_BYTES {
         return Err(io::Error::new(
@@ -52,7 +55,8 @@ pub fn export_bookmarks(source: &Path, output: &Path) -> io::Result<usize> {
             "The Bookmarks file exceeded 32 MiB.",
         ));
     }
-    let bookmarks: Bookmarks = serde_json::from_slice(&json)?;
+    let json = json.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&json);
+    let bookmarks: Bookmarks = serde_json::from_slice(json)?;
     let parent = output
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -133,6 +137,18 @@ mod tests {
             io::ErrorKind::AlreadyExists
         );
         assert_eq!(std::fs::read_to_string(output)?, html);
+
+        let bom_source = fixture.path().join("BookmarksBom");
+        let bom_output = fixture.path().join("bookmarks-bom.html");
+        let mut with_bom = vec![0xEF, 0xBB, 0xBF];
+        with_bom.extend_from_slice(
+            br#"{"roots":{"bookmark_bar":{"type":"folder","name":"Empty"},"other":{"type":"folder","children":[{"type":"url","name":"Safe","url":"https://example.org"},{"type":"url","name":"Script","url":"javascript:alert(1)"}]}}}"#,
+        );
+        std::fs::write(&bom_source, with_bom)?;
+        assert_eq!(export_bookmarks(&bom_source, &bom_output)?, 1);
+        let bom_html = std::fs::read_to_string(&bom_output)?;
+        assert!(bom_html.contains("https://example.org"));
+        assert!(!bom_html.contains("javascript:"));
         Ok(())
     }
 }

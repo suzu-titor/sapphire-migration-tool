@@ -66,6 +66,30 @@ fn backup_rejects_a_missing_source_without_creating_an_archive() -> std::io::Res
 }
 
 #[test]
+fn backup_creates_missing_parent_directories_and_rejects_archive_inside_source(
+) -> std::io::Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let source = fixture.path().join("source");
+    fs::create_dir(&source)?;
+    fs::write(source.join("note.txt"), b"synthetic backup note")?;
+
+    let inside_source = source.join("nested").join("archive");
+    let rejected = command(&[Path::new("backup"), &source, &inside_source]).output()?;
+    assert!(!rejected.status.success());
+    assert!(!source.join("nested").exists());
+
+    let nested_archive = fixture.path().join("new-parent").join("archive");
+    let created = command(&[Path::new("backup"), &source, &nested_archive]).output()?;
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    assert!(nested_archive.join("manifest.json").is_file());
+    Ok(())
+}
+
+#[test]
 fn recovery_cli_roundtrips_a_long_unicode_path() -> std::io::Result<()> {
     let fixture = tempfile::tempdir()?;
     let source = fixture.path().join("source");
