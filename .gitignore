@@ -1,0 +1,37 @@
+/target/
+/.sapphire-test/
+/dist/
+/artifacts/
+/screenshots/
+/captures/
+
+# Local migration data and recovery media
+/Sapphire Migration/
+/Sapphire Restored Files/
+scan-v1.json
+scan-session.json
+*.age
+*.iso
+*.img
+*.vhd
+*.vhdx
+*.vmdk
+
+# Local credentials and editor settings
+.env
+.env.*
+!.env.example
+/.cargo/config
+/.cargo/config.toml
+/.codex/
+/.github-local/
+/.idea/
+/.vscode/
+*.key
+*.pfx
+*.p12
+*.pem
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store

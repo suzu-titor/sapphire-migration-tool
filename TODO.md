@@ -1,0 +1,9 @@
+# Next milestones
+
+- Exercise Windows discovery against disposable Windows 10 and 11 users, including redirected folders, cloud placeholders and alternate Steam libraries.
+- Add partial scan checkpoints and folder-level selection. Add guarded write-time drive inspections for the media helper.
+- Extend encrypted transport into the desktop flow. Exercise archive metadata, durability and recovery with large files and disconnected media.
+- Exercise restored paths on Ubuntu GNOME and Mint Cinnamon. Add localized directory mapping and desktop preferences.
+- Add supported app reinstall and browser bookmark import flows with explicit approval.
+- Implement official ISO download and the isolated media writer. Test against disposable images with device identity and system-drive checks. Keep single-drive preparation gated on preservation tests.
+- Complete accessibility, rendering, security, performance and beta packaging tests.

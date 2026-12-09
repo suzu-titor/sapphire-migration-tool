@@ -1,0 +1,46 @@
+[package]
+name = "sapphire-migration"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "sapphire"
+
+[features]
+encrypted-transport = ["dep:age", "dep:rpassword", "dep:tar"]
+default = ["desktop"]
+desktop = ["dep:eframe", "dep:rfd"]
+
+[dependencies]
+age = { version = "0.11", optional = true }
+rpassword = { version = "7", optional = true }
+tar = { version = "0.4", optional = true }
+clap = { version = "4.5", features = ["derive"] }
+dirs = "6"
+eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"], optional = true }
+rfd = { version = "0.15", optional = true }
+fs2 = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+
+[[bin]]
+name = "sapphire"
+path = "src/desktop.rs"
+required-features = ["desktop"]
+
+[[bin]]
+name = "sapphire-cli"
+path = "src/cli.rs"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target."cfg(windows)".build-dependencies]
+embed-resource = "3.0.12"
+
+[profile.test.package.scrypt]
+opt-level = 3
+
+[profile.test.package.salsa20]
+opt-level = 3
