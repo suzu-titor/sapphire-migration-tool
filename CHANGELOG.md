@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed Windows physical-disk inventory failing on UEFI systems with null partition access paths, and hardened volume discovery and verbatim path disk matching.
+- Added destination warnings in the desktop wizard when selecting the Windows system drive, a completed archive directory, or low-space partial resume targets, and cleared stale state on new scans.
+- Added remove buttons and destination-name disambiguation when adding multiple scan folders with matching names.
+- Aligned scanner destination validation with the portable archive format and skipped case-colliding destinations during scan instead of failing at backup time.
+- Fixed `sapphire-cli backup` rejecting archive destinations whose parent directories do not yet exist, updated stale backup resume receipts without double-counting progress bytes, and hardened ISO checksum and bookmark export reads against links and reparse points.
 - Redesigned the desktop wizard around persistent migration stages, refreshed light and dark themes, and a consistent visual hierarchy.
 - Added a storage breakdown to migration review and clearer labels for distribution validation, backup destinations, and operation results.
 - Added a split-circle logo, a Mocha-inspired purple palette, and a native Windows executable icon.

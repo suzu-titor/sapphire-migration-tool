@@ -17,6 +17,6 @@ Sapphire is an alpha in active development.
 
 The scanner reports inaccessible and offline entries. It skips all Windows reparse points, which can include available OneDrive data, and inventories files rather than empty directory trees. Deterministic compatibility entries offer installation guidance and do not certify individual titles. Drive discovery shows Windows fixed and removable volumes, with conservative filesystem capacity planning. Disk health is limited to reported Windows storage status. Automatic first-login restore, full browser preferences, desktop layout migration and raw USB preparation are pending.
 
-An explicit Windows drive-root selection adds eligible folders to the scan. System folders, other user profiles, hidden top-level entries, reparse points and offline files remain excluded. Backup storage selection applies to the destination only.
+An explicit Windows drive-root selection adds eligible folders to the scan. System folders, other user profiles, hidden top-level entries, reparse points and offline files remain excluded. Added folders with colliding basenames are disambiguated automatically and can be removed before scanning. Backup storage selection applies to the destination only and warns if the chosen folder is on the Windows system drive or already contains a completed manifest.
 
 The Windows 10/11 to Ubuntu and Linux Mint installer and desktop workflows require disposable VM verification. See HANDOFF.md for the latest checks.

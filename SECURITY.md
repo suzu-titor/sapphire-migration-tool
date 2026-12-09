@@ -8,6 +8,8 @@ Report suspected security and data-loss defects privately to the repository owne
 
 The current build acquires no automatic updates. Signed installers and signed update metadata are release work. The first signed release must document trust roots and key rotation before enabling an updater.
 
+Release builds produced with default Rust flags can embed local build or registry paths in binary strings. Strip symbols and remap source and Cargo registry prefixes (`--remap-path-prefix`) before publishing any prebuilt release executables.
+
 ## Dependency audit
 
 The lockfile audit on 2026-12-08 reported three vulnerability advisories and ten maintenance warnings. Beta publication remains gated on dependency remediation and a repeated audit.
