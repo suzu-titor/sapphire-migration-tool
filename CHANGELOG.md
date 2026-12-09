@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Licensed Sapphire Migration Tool under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`).
 - Added the isolated `sapphire-media-worker` binary and `media` library module with read-only disk inspection, pre-write ISO SHA-256 verification, pre-write device identity revalidation, system/internal-bus/backup/source disk refusal, dry-run mode, disconnect handling, and mandatory byte-for-byte readback verified on disposable disk images.
 - Enabled release symbol stripping (`strip = "symbols"`) and verified zero embedded host paths in release binaries built with `CARGO_ENCODED_RUSTFLAGS` path remapping.
 - Fixed Windows physical-disk inventory failing on UEFI systems with null partition access paths, and hardened volume discovery and verbatim path disk matching.
