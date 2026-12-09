@@ -29,6 +29,6 @@ Implement the privileged media worker with read-only device identification that 
 - The Windows UI created, verified and restored a seven-file synthetic archive. The restore hashes matched the manifest. The review correctly kept a game save while excluding the downloadable application and game. The desktop screen captures in `docs/screenshots/` show no account data, filenames, drive serials or local paths. Debug-only fixture windows are labeled Synthetic QA.
 - The refreshed lockfile check found the three previously recorded dependency advisories. Follow SECURITY.md for their build-path conditions and remediation.
 - Windows all-feature and Ubuntu WSL headless release builds succeeded. Formatting and native Clippy with warnings denied passed. The release EXE contained seven icon sizes and an icon group.
-- Publication targets a clean public alpha snapshot of reviewed source and assets. The GitHub CLI device authorization expired. Resume with a fresh signed-in CLI session, then create the public repository, push the clean snapshot and verify its remote commit.
+- Published the experimental alpha from a clean source snapshot. Its initial commit contains the verified application and reviewed assets. [Public alpha](https://github.com/suzu-titor/sapphire-migration-tool/commit/68bd108081d5153e2c55e1baf247b599829f6046)
 
 Next release action is to run the full installer and recovery sequence in disposable Windows and Linux VMs. Keep raw USB preparation gated on device revalidation and disposable-media tests.
