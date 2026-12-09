@@ -3,11 +3,11 @@
 <p align="center">Plan a Windows-to-Linux move, verify your backup, and restore your files locally.</p>
 
 <p align="center">
-  <a href="STATUS.md"><img alt="Status: Experimental alpha" src="https://img.shields.io/badge/status-experimental_alpha-cba6f7?style=flat-square"></a>
-  <a href="Cargo.toml"><img alt="Built with Rust" src="https://img.shields.io/badge/built_with-Rust-313244?style=flat-square&amp;logo=rust"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-cba6f7?style=flat-square"></a>
-  <a href="#build-and-launch"><img alt="Build from source" src="https://img.shields.io/badge/build-from_source-b4befe?style=flat-square"></a>
-  <a href="https://github.com/suzu-titor/sapphire-migration-tool/issues"><img alt="Report an issue on GitHub" src="https://img.shields.io/badge/GitHub-report_an_issue-313244?style=flat-square&amp;logo=github"></a>
+  <a href="STATUS.md"><img alt="Status: Experimental alpha" src="https://img.shields.io/badge/status-experimental_alpha-7C8EFF?style=flat-square"></a>
+  <a href="Cargo.toml"><img alt="Built with Rust" src="https://img.shields.io/badge/built_with-Rust-171922?style=flat-square&amp;logo=rust"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-242733?style=flat-square"></a>
+  <a href="#build-and-launch"><img alt="Build from source" src="https://img.shields.io/badge/build-from_source-171922?style=flat-square"></a>
+  <a href="https://github.com/suzu-titor/sapphire-migration-tool/issues"><img alt="Report an issue on GitHub" src="https://img.shields.io/badge/GitHub-report_an_issue-171922?style=flat-square&amp;logo=github"></a>
 </p>
 
 **Experimental alpha. Use disposable data for testing.** The full Windows-to-Ubuntu and Windows-to-Linux Mint workflows still need end-to-end testing in disposable VMs.

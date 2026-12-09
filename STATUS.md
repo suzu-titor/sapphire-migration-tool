@@ -4,7 +4,7 @@ Sapphire is an alpha in active development.
 
 | Area | Implemented |
 | --- | --- |
-| Desktop | Dark purple and light themes, a split-circle identity, persistent stage navigation, scan consent, data and application review, verified backup, and conflict-aware restore. A completed scan and selections can be saved locally. |
+| Desktop | OLED dark (`#0B0B0F` / `#111218` / `#171922`) and editorial light themes, adaptive monochrome split-circle identity, persistent stage navigation, subtle transitions with `Reduce motion`, scan consent, filterable application and file review, verified backup, and conflict-aware restore. A completed scan and selections can be saved locally. |
 | Discovery | Standard Windows personal folders, current-user app and Store inventory, common Chromium-family bookmarks, common Steam folders and conventional projects and saves. |
 | Analysis | Deterministic categorization, publisher-aware application guidance, logical bytes and target allocation estimates. |
 | Backup | Local versioned directory archive, resumable copy receipts, safe publication, timestamps and SHA-256 read-back. |
