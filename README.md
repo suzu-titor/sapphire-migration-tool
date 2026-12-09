@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/logo-128.png" width="72" height="72" alt=""></p>
+<p align="center"><img src="assets/logo-128.png" width="72" height="72" alt="Sapphire split-circle mark"></p>
 <h1 align="center">Sapphire Migration Tool</h1>
-<p align="center">Plan a Windows-to-Linux move, verify your backup, and restore your files locally.</p>
+<p align="center">Plan a Windows-to-Linux move, create a SHA-256 verified local backup, and restore your files safely.</p>
 
 <p align="center">
   <a href="STATUS.md"><img alt="Status: Experimental alpha" src="https://img.shields.io/badge/status-experimental_alpha-7C8EFF?style=flat-square"></a>
@@ -10,25 +10,42 @@
   <a href="https://github.com/suzu-titor/sapphire-migration-tool/issues"><img alt="Report an issue on GitHub" src="https://img.shields.io/badge/GitHub-report_an_issue-171922?style=flat-square&amp;logo=github"></a>
 </p>
 
-**Experimental alpha. Use disposable data for testing.** The full Windows-to-Ubuntu and Windows-to-Linux Mint workflows still need end-to-end testing in disposable VMs.
+**Experimental alpha. Use disposable data for testing.** Full Windows-to-Ubuntu and Windows-to-Linux Mint installation and first-boot workflows still require end-to-end validation in disposable virtual machines.
 
 ![Sapphire desktop wizard on Windows](docs/screenshots/welcome.jpg)
 
-[Migration workflow](#migration-workflow) · [Build and launch](#build-and-launch) · [Restore on Linux](#restore-after-the-linux-installation) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+<p align="center">
+  <a href="#highlights">Highlights</a> ·
+  <a href="#migration-workflow">Migration workflow</a> ·
+  <a href="#build-and-launch">Build and launch</a> ·
+  <a href="#command-line-and-media-worker">CLI &amp; media worker</a> ·
+  <a href="#restore-after-the-linux-installation">Restore on Linux</a> ·
+  <a href="#optional-encrypted-transport">Encrypted transport</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+## Highlights
+
+- **OLED dark & editorial light interface.** Designed around a deep near-black OLED palette (`#0B0B0F` background, `#111218` stage rail, `#171922` elevated surfaces, `#242733` hairline dividers, and `#7C8EFF` restrained accents) paired with a warm editorial light theme, WCAG AA contrast verification, structured neo-grotesk and monospace typography, and an adaptive monochrome split-circle mark.
+- **Lightweight native desktop app.** Pure Rust desktop binary (`~5.6 MiB` stripped Windows release) with no Electron or embedded browser runtime. Subtle 160 ms transitions settle cleanly to `0%` idle CPU, honor OS client-area animation settings automatically, and can be disabled anytime via the **Reduce motion** setting.
+- **Smart exclusions with preserved user data.** Separates personal files, media, projects, portable settings, Chromium-family bookmarks, and local game saves/mods from redownloadable Windows application binaries, caches, and Steam game installations. Includes instant search and status filters across detected applications and individual files, plus local scan session save and resume.
+- **Layered data-loss safeguards.** Performs strictly read-only source scans (skipping Windows system paths, other profiles, links, reparse points, and cloud-only placeholders), blocks bidirectional source/archive folder overlap, warns on Windows system-drive or FAT32 `>4 GiB` backup targets, resumes interrupted transfers via atomic copy receipts, verifies every archived file with SHA-256 readback, and never overwrites conflicting files during restoration.
+- **100% local execution.** Runs completely offline with zero accounts, cloud uploads, telemetry, or external AI classification.
 
 ## Migration workflow
 
-1. **Scan on Windows.** Sapphire checks standard personal folders. Use **Add a drive or folder** on the scan consent screen to include files stored elsewhere. Whole-drive scans skip protected system folders, other Windows profiles, hidden top-level entries, and unavailable or linked files.
-2. **Review your data.** Choose what to bring and check the minimum and recommended backup capacity. Review application compatibility, export Chromium bookmarks, and opt in to Steam library discovery if needed.
-3. **Back up to a separate drive.** **Choose backup storage** sets where Sapphire writes the archive. Sapphire can resume interrupted copies, deduplicates identical files, and verifies the archive with SHA-256. The directory archive uses no compression.
-4. **Prepare a Linux installer USB.** Sapphire can verify an ISO checksum and list Windows drives. Write the installer to a separate USB using the distribution’s official instructions.
-5. **Restore on Linux.** Open the verified archive, pick a destination, and review any conflicts. Sapphire preserves existing files when names collide.
+1. **Scan on Windows.** Sapphire inspects standard personal folders, installed application metadata, and common bookmark and save paths. Use **Add a drive or folder…** on the scan scope screen to include folders or whole secondary drives (colliding folder names are disambiguated automatically and individual additions can be removed before scanning). Opt in to Steam library discovery if needed.
+2. **Review applications and files.** Filter detected Windows applications by Linux availability (`Native`, `Package`, `Flatpak`, `Official`, `Web app`, `Alternative`, `Wine unverified`), search or toggle individual files and categories, inspect conservative target-filesystem storage estimates, and save your migration plan locally to resume later.
+3. **Choose Linux.** Compare **Ubuntu Desktop** (`26.04 LTS · GNOME`) and **Linux Mint Cinnamon** (`22.3 · Cinnamon`) hardware requirements and official installation documentation.
+4. **Back up and verify on a separate drive.** Choose an external migration drive. Sapphire blocks destinations that overlap scanned source trees, warns if the folder sits on the Windows system drive or already holds a completed manifest, deduplicates identical payloads by SHA-256 digest, resumes interrupted copies, and performs full cryptographic readback verification before committing `manifest.json`.
+5. **Prepare installation media & restore on Linux.** Verify your downloaded Linux ISO against its SHA-256 digest, inspect physical disk roles (`System`, `Migration backup`, `Connected storage`) so your backup drive stays untouched, install Linux from a separate USB drive, and run Sapphire on Linux to verify the archive, restore personal files without overwriting existing work, and export restored Chromium bookmarks to standard HTML.
 
-See [Linux selection](docs/screenshots/choose-linux.jpg), [backup verification](docs/screenshots/archive-verified.jpg), and [restore completion](docs/screenshots/restore-complete.jpg) with synthetic data.
+Additional interface previews (captured with synthetic data): [Linux distribution selection](docs/screenshots/choose-linux.jpg) · [Archive verified & media preparation](docs/screenshots/archive-verified.jpg) · [Restoration complete](docs/screenshots/restore-complete.jpg).
 
 ## Build and launch
 
-Use a current stable Rust toolchain, the MSVC C++ build tools on Windows and a graphical desktop with OpenGL on Linux. Run `cargo run --locked --bin sapphire` for the wizard. Run `cargo test --locked` to test. The CLI can build without desktop dependencies.
+Build with a current stable Rust toolchain. On Windows, Sapphire supports both the MSVC C++ build tools (`stable-x86_64-pc-windows-msvc`) and LLVM-MinGW (`stable-x86_64-pc-windows-gnullvm`) and embeds a 7-size monochrome `.ico` plus Win32 `VERSIONINFO` metadata. On Linux, the graphical desktop wizard requires an active X11/Wayland session with OpenGL and an XDG desktop portal for native file dialogs; `sapphire-cli` builds without desktop GUI dependencies.
 
 ```sh
 cargo fmt --all -- --check
@@ -37,47 +54,103 @@ cargo test --locked --all-targets --all-features
 cargo build --release --locked --all-features
 ```
 
-The Windows desktop executable includes the Sapphire icon. See [contributing](CONTRIBUTING.md) for test fixture guidelines.
+Launch the desktop wizard directly during development with:
+
+```sh
+cargo run --locked --bin sapphire
+```
+
+### Privacy-clean release builds
+
+`[profile.release]` enables symbol stripping (`strip = "symbols"`). To ensure compiled binaries also remap local Cargo registry and workspace source prefixes (producing zero embedded host user paths, even when paths contain spaces), set `CARGO_ENCODED_RUSTFLAGS` (`0x1F`-separated) before building `--release`:
+
+```powershell
+# Windows PowerShell
+$sep = [char]0x1F
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+  "--remap-path-prefix=$env:USERPROFILE\.cargo\registry\src=/cargo-registry",
+  "--remap-path-prefix=$((Get-Location).Path)=/sapphire",
+  "--remap-path-prefix=$env:USERPROFILE=/user"
+) -join $sep
+cargo build --release --locked --all-features
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for synthetic test fixture rules.
+
+## Command-line and media worker
+
+### `sapphire-cli`
+
+`sapphire-cli` provides headless scanning, backup, verification, restoration, ISO integrity checks, bookmark HTML export, and post-install Linux helpers:
 
 ```text
 cargo run --locked --no-default-features --bin sapphire-cli -- --help
+
 sapphire-cli scan <source-directory>
 sapphire-cli backup <source-directory> <archive-directory>
 sapphire-cli verify <archive-directory>
 sapphire-cli restore <archive-directory> <existing-restore-directory> --approve
+sapphire-cli restore-home <archive-directory> --approve
 sapphire-cli check-iso <image.iso> <sha256>
-```
-
-Use separate backup and installer drives. The archive directory is the portable backup. Keep it intact and store it privately because the current format is unencrypted. Point the desktop restore workflow at that directory. Choose a dedicated folder for a first restore and review any conflicts before merging files into your home directory.
-
-Authenticate the publisher checksum list before using the ISO checksum check. Follow the official instructions for [Ubuntu](https://documentation.ubuntu.com/security/software-integrity/image-verification/) or [Linux Mint](https://linuxmint-installation-guide.readthedocs.io/en/latest/verify.html).
-
-Additional CLI commands import data through the destination browser and Linux desktop.
-
-```text
-sapphire-cli export-bookmarks <restored-Bookmarks-file> <output.html>
 sapphire-cli check-signed-iso <image.iso> <checksums> <signature> <trusted-publisher-keyring>
+sapphire-cli export-bookmarks <restored-Bookmarks-file> <output.html>
 sapphire-cli install-apps vlc
 sapphire-cli install-apps vlc --approve
 sapphire-cli set-wallpaper <restored-png-or-jpeg> --approve
 ```
 
-Import the exported HTML from the bookmark manager. The converter includes web bookmarks and their folders. On Linux, the signed ISO command requires `gpgv` and a publisher keyring independently obtained and authenticated using the distribution guide. Package installation uses the configured APT repositories. The command without `--approve` simulates the operation.
+- Always authenticate the publisher checksum list independently before checking an ISO, following the official verification guides for [Ubuntu](https://documentation.ubuntu.com/security/software-integrity/image-verification/) or [Linux Mint](https://linuxmint-installation-guide.readthedocs.io/en/latest/verify.html).
+- On Linux, `check-signed-iso` uses `gpgv` against a publisher keyring you obtain and verify independently.
+- `install-apps` restricts package names to Sapphire’s curated allowlist against your configured APT repositories and runs in dry-run simulation mode unless `--approve` is passed.
+- `export-bookmarks` converts restored Chromium, Chrome, Edge, or Brave `Bookmarks` JSON files into standard Netscape Bookmark HTML while filtering unsafe non-web URL schemes.
+
+### `sapphire-media-worker`
+
+`sapphire-media-worker` isolates physical disk inspection and guarded installation-media validation into a standalone binary:
+
+```text
+sapphire-media-worker inspect
+sapphire-media-worker write \
+  --image <verified.iso> \
+  --sha256 <expected-sha256> \
+  --disk <disk-number> \
+  --expected-model "<model>" \
+  --expected-bus "<bus>" \
+  --expected-capacity <bytes> \
+  --dry-run
+```
+
+Before any write, the worker verifies the ISO SHA-256 digest, re-enumerates hardware to prevent TOCTOU device-swap mismatches, refuses boot/system disks, non-removable internal buses, backup archive disks, and disks holding the source ISO, requires `--approve` plus an exact device-bound confirmation token (`WRITE DISK <n> <serial-or-model>`), and enforces byte-for-byte SHA-256 readback verification (tested against `--disposable-image` virtual disk targets). Live physical USB raw-sector writing on Windows remains intentionally gated until disposable-VM volume lock and dismount (`FSCTL_LOCK_VOLUME` / `FSCTL_DISMOUNT_VOLUME`) validation is complete; prepare physical installer USBs with your distribution’s official guide in the meantime.
 
 ## Restore after the Linux installation
 
-Build the Linux binaries on a compatible Linux system with `cargo build --release --locked` and keep a copy of `sapphire` and `sapphire-cli` on the separate migration drive. After installation, copy the binaries to your home folder and grant execute permission with `chmod u+x sapphire sapphire-cli`. Launch `./sapphire` and choose **Restore from backup**. The Linux file chooser requires a desktop portal and its configured backend.
+Build the Linux binaries on a compatible Linux environment with `cargo build --release --locked` and store `sapphire` and `sapphire-cli` alongside your separate migration backup drive (never on the USB drive being flashed with the Linux installer, and keep the backup drive unplugged while running the OS installer).
 
-The default graphical restore destination is a dedicated **Sapphire Restored Files** folder. After verification you can explicitly select your current Linux personal folders instead. The equivalent CLI command is `sapphire-cli restore-home <archive-directory> --approve`. Files without a supported personal folder remain in the recovery folder. The archive is retained.
+After booting into your new Linux installation:
 
-Firefox can export bookmarks to HTML from its library window on Windows. Save that HTML to an included folder and import it through the new browser after restoration.
+1. Copy `sapphire` and `sapphire-cli` into your home directory and mark them executable with `chmod u+x sapphire sapphire-cli`.
+2. Launch `./sapphire` and select **Restore from backup**.
+3. Select and verify your archive directory. By default, Sapphire restores into a dedicated **Sapphire Restored Files** folder so you can inspect everything safely first; once verified, you can also opt to map personal categories directly into your localized Linux home directories (equivalent to `sapphire-cli restore-home <archive-directory> --approve`). Existing files with differing contents are preserved and listed as conflicts rather than overwritten.
+4. Import exported Chromium HTML bookmarks (or HTML bookmarks exported from Firefox’s Library window prior to migration) through your Linux browser’s bookmark manager.
 
 ## Optional encrypted transport
 
-Build the recovery CLI with `cargo build --release --locked --no-default-features --features encrypted-transport --bin sapphire-cli`. After creating and verifying a directory archive, run `sapphire-cli seal <archive-directory> <new-transport.age>`. Open it on the destination with `sapphire-cli unseal <transport.age> <new-archive-directory>`, then restore the verified archive normally. Both operations prompt for the passphrase without echoing it.
+The default directory archive is unencrypted so files can be inspected and verified directly on external storage. Keep the backup drive physically private, or seal a verified directory archive into an `age` passphrase-encrypted transport bundle using `sapphire-cli`:
 
-The transport uses standard age passphrase encryption. It keeps the original plaintext archive and requires enough private staging space to verify the plaintext during import. Keep track of the passphrase independently. The graphical wizard currently creates a plaintext directory archive.
+```sh
+cargo build --release --locked --no-default-features --features encrypted-transport --bin sapphire-cli
+sapphire-cli seal <verified-archive-directory> <new-transport.age>
+sapphire-cli unseal <transport.age> <new-archive-directory>
+```
+
+Both commands prompt interactively for the passphrase without echoing it. `seal` retains the original archive, and `unseal` authenticates and verifies the unpacked archive before publishing it for normal restoration. Store your passphrase independently.
+
+## Known limitations
+
+- **Alpha validation status:** Core scanning, classification, backup, SHA-256 verification, cross-platform Windows-to-Linux archive interchange, conflict-preserving restoration, and disposable-image media worker checks are automated and verified, while full Windows 10/11 → Ubuntu 26.04 / Linux Mint 22.3 disposable-VM OS installs remain pending (see [STATUS.md](STATUS.md) and [HANDOFF.md](HANDOFF.md)).
+- **Reparse points and cloud files:** The Windows scanner skips symbolic links, directory junctions, and reparse points (which can include OneDrive-managed folders) as well as offline cloud placeholders, and reports skipped counts before backup so you can ensure local copies exist.
+- **Plaintext GUI archive:** Encrypted `age` transport (`seal` / `unseal`) is currently provided through `sapphire-cli` rather than the graphical wizard.
 
 ## Licensing
 
-Sapphire Migration Tool is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). Third-party icon notices are in [licenses](licenses/).
+Sapphire Migration Tool is free software licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). Third-party icon license notices are located in [licenses/](licenses/).

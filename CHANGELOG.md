@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Redesigned the desktop UI with an OLED near-black palette (`#0B0B0F` / `#111218` / `#171922` / `#242733`), editorial warm-light mode, WCAG AA contrast verification, refined neo-grotesk/monospace typography hierarchy, adaptive monochrome split-circle branding, regenerated monochrome Windows `.ico`/`VERSIONINFO` resources, filterable application and file review screens, bidirectional source/archive overlap checks, and 160ms transitions with OS-aware `Reduce motion` and 0% idle CPU.
+- Redesigned the desktop UI with an OLED near-black palette (`#0B0B0F` / `#111218` / `#171922` / `#242733`), editorial warm-light mode, WCAG AA contrast verification, refined neo-grotesk/monospace typography hierarchy, adaptive monochrome split-circle branding, regenerated monochrome Windows `.ico`/`VERSIONINFO` resources, filterable application and file review screens, overlap-proof horizontal card headers, bidirectional source/archive overlap checks, and 160ms transitions with OS-aware `Reduce motion` and 0% idle CPU.
+- Refreshed synthetic documentation screenshots (`docs/screenshots/*.jpg`) and `README.md` for the OLED redesign, safety guards, `sapphire-media-worker`, and privacy-clean release builds.
 - Licensed Sapphire Migration Tool under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`).
 - Added the isolated `sapphire-media-worker` binary and `media` library module with read-only disk inspection, pre-write ISO SHA-256 verification, pre-write device identity revalidation, system/internal-bus/backup/source disk refusal, dry-run mode, disconnect handling, and mandatory byte-for-byte readback verified on disposable disk images.
 - Enabled release symbol stripping (`strip = "symbols"`) and verified zero embedded host paths in release binaries built with `CARGO_ENCODED_RUSTFLAGS` path remapping.
