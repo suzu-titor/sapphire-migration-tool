@@ -217,6 +217,12 @@ impl App {
                     self.excluded_files.clear();
                     self.file_page = 0;
                     self.estimate = None;
+                    self.target_estimate = None;
+                    self.archive = None;
+                    self.disks.clear();
+                    self.conflicts.clear();
+                    self.restore_failed = false;
+                    self.acknowledged = false;
                     self.page = Page::Analysis;
                 }
                 Event::Volumes(volumes) => {
@@ -238,6 +244,10 @@ impl App {
                     self.included = session.included;
                     self.excluded_files = session.excluded_files;
                     self.estimate = None;
+                    self.target_estimate = None;
+                    self.conflicts.clear();
+                    self.restore_failed = false;
+                    self.acknowledged = false;
                     self.file_page = 0;
                     self.page = Page::Review;
                     self.status =
@@ -340,6 +350,8 @@ impl App {
             if ui.add(restore).clicked() {
                 self.archive = None;
                 self.restore_to = None;
+                self.restore_failed = false;
+                self.conflicts.clear();
                 self.verified = false;
                 self.migration_verified = false;
                 self.go(Page::Restore);
@@ -351,23 +363,37 @@ impl App {
         title(ui, "Choose what Sapphire can inspect", "Sapphire reads file names, sizes and application inventory to plan your move. Scanning leaves source files untouched. Save your scan and selections locally if you want to resume later.");
         ui.label("The standard scan covers your personal folders, supported bookmarks, game saves and settings. Add a drive or folder to include files stored elsewhere.");
         ui.label(RichText::new("A whole-drive scan skips Windows, other user profiles, hidden folders, and linked or cloud-only files.").color(palette(ui).muted));
-        for root in &self.additional_roots {
-            ui.label(root.source.display().to_string());
+        let mut remove_index = None;
+        for (index, root) in self.additional_roots.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(root.source.display().to_string());
+                if ui.small_button("Remove").clicked() {
+                    remove_index = Some(index);
+                }
+            });
+        }
+        if let Some(index) = remove_index {
+            self.additional_roots.remove(index);
         }
         if ui.button("Add a drive or folder…").clicked() {
             if let Some(source) = rfd::FileDialog::new().pick_folder() {
-                if let Some(destination) = scanner::additional_destination(&source) {
-                    if !self
-                        .additional_roots
-                        .iter()
-                        .any(|root| root.destination == destination || root.source == source)
-                    {
-                        self.additional_roots.push(ScanRoot {
-                            source,
-                            destination,
-                            category: Category::Personal,
-                        });
-                    }
+                if self
+                    .additional_roots
+                    .iter()
+                    .any(|root| same_source(&root.source, &source))
+                {
+                    self.status = "That folder is already included in the scan.".into();
+                    self.error = false;
+                } else if let Some(base_destination) = scanner::additional_destination(&source) {
+                    let destination =
+                        unique_additional_destination(&self.additional_roots, base_destination);
+                    self.additional_roots.push(ScanRoot {
+                        source,
+                        destination,
+                        category: Category::Personal,
+                    });
+                    self.status.clear();
+                    self.error = false;
                 } else {
                     self.status = "Choose a named folder or a Windows drive root.".into();
                     self.error = true;
@@ -726,6 +752,19 @@ impl App {
         let mut capacity_ok = false;
         if let (Some(archive), Some(report)) = (&self.archive, &self.report) {
             ui.label(archive.display().to_string());
+            if sapphire_migration::volumes::is_on_system_drive(archive) {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "This folder is on the Windows system drive. Installing Linux can erase this drive. Choose an external drive instead.",
+                );
+            }
+            let already_committed = archive.join("manifest.json").exists();
+            if already_committed {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "This folder already contains a completed migration archive. Verify it from Restore or choose a new folder.",
+                );
+            }
             match archive.parent().map(fs2::statvfs) {
                 Some(Ok(stats)) => {
                     let available = stats.available_space();
@@ -751,12 +790,19 @@ impl App {
                         size(available),
                         size(estimate.recommended_bytes)
                     ));
-                    capacity_ok = available >= estimate.minimum_bytes || archive.exists();
-                    if !capacity_ok {
-                        ui.colored_label(
-                            ui.visuals().warn_fg_color,
-                            "This drive has less than the estimated minimum space.",
-                        );
+                    if !already_committed {
+                        let partial_resume = archive.exists();
+                        capacity_ok = available >= estimate.minimum_bytes || partial_resume;
+                        if available < estimate.minimum_bytes {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                if partial_resume {
+                                    "Free space is below the full backup minimum. Resuming an existing partial archive may still succeed if most files are already copied."
+                                } else {
+                                    "This drive has less than the estimated minimum space."
+                                },
+                            );
+                        }
                     }
                 }
                 _ => {
@@ -1018,6 +1064,7 @@ impl App {
         if self.restore_failed {
             title(ui, "Restore could not finish", "Check the message below and retry from the same verified archive. Sapphire keeps the archive and files that were already restored.");
             if ui.add(primary_button("Back to restore")).clicked() {
+                self.restore_failed = false;
                 self.go(Page::Restore);
             }
             return;
@@ -1464,6 +1511,55 @@ fn send_result(sender: &mpsc::Sender<Event>, result: std::io::Result<Event>) {
     let _ = sender.send(result.unwrap_or_else(|error| Event::Failed(error.to_string())));
 }
 
+fn same_source(a: &Path, b: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        a.to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .eq_ignore_ascii_case(
+                b.to_string_lossy()
+                    .replace('/', "\\")
+                    .trim_end_matches('\\'),
+            )
+    }
+    #[cfg(not(windows))]
+    {
+        a == b
+    }
+}
+
+fn unique_additional_destination(existing: &[ScanRoot], base: PathBuf) -> PathBuf {
+    let collides = |candidate: &Path| {
+        let candidate = candidate
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_lowercase();
+        existing.iter().any(|root| {
+            root.destination
+                .to_string_lossy()
+                .replace('\\', "/")
+                .to_lowercase()
+                == candidate
+        })
+    };
+    if !collides(&base) {
+        return base;
+    }
+    let parent = base.parent().map(Path::to_path_buf).unwrap_or_default();
+    let name = base
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Folder".into());
+    for index in 2.. {
+        let candidate = parent.join(format!("{name} ({index})"));
+        if !collides(&candidate) {
+            return candidate;
+        }
+    }
+    base
+}
+
 fn inside_source(archive: &Path, source: &Path) -> bool {
     let Ok(source) = source.canonicalize() else {
         return false;
@@ -1501,5 +1597,24 @@ fn progress(sender: &mpsc::Sender<Event>) -> impl FnMut(storage::Progress) + '_ 
             ));
             last = std::time::Instant::now();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disambiguates_additional_folders_with_matching_names() {
+        let first = ScanRoot::new(
+            r"D:\Work",
+            PathBuf::from("Additional folders").join("Work"),
+            Category::Personal,
+        );
+        let second = unique_additional_destination(
+            std::slice::from_ref(&first),
+            PathBuf::from("Additional folders").join("Work"),
+        );
+        assert_eq!(second, PathBuf::from("Additional folders").join("Work (2)"));
     }
 }
