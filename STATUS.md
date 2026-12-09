@@ -10,7 +10,7 @@ Sapphire is an alpha in active development.
 | Backup | Local versioned directory archive, resumable copy receipts, safe publication, timestamps and SHA-256 read-back. |
 | Encrypted transport | Optional age seal and unseal for a committed plaintext archive, with authentication before publication. |
 | Restore | Verified content, preservation of conflicting files, generic recovery directory and optional Linux personal-folder mapping. |
-| Media | Existing ISO checksums, signed checksum verification in the Linux CLI, and a Windows physical-disk inventory for the manual media workflow. |
+| Media | Existing ISO checksums, signed checksum verification in the Linux CLI, Windows physical-disk inventory, and an isolated `sapphire-media-worker` binary with pre-write device revalidation, system/backup/internal-bus disk refusal, dry-run validation, and byte-for-byte readback verified on disposable disk images. Live physical USB raw writing remains gated on disposable VM IOCTL testing. |
 | Personalization | Bookmark HTML conversion, limited GNOME and Cinnamon wallpaper command and allowlisted APT preview or approved installation. |
 
 ## Limits

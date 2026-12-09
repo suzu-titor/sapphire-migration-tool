@@ -8,7 +8,7 @@ eframe/egui provides a Rust-native window with a shared Windows and Linux render
 
 ## Distribution media
 
-The CLI streams an existing ISO through SHA-256 using a checksum authenticated separately by the operator. The installer runs through the official distribution workflow. A future flasher needs an isolated privileged process, device identity revalidation and disposable-device verification.
+The CLI streams an existing ISO through SHA-256 using a checksum authenticated separately by the operator. The installer runs through the official distribution workflow. An isolated worker binary (`sapphire-media-worker`, backed by `src/media.rs`) performs read-only disk inspection (`inspect`), pre-write ISO SHA-256 verification, pre-write device identity revalidation, system/internal-bus/backup/source disk refusal, dry-run validation, disconnect error reporting, and mandatory byte-for-byte readback against disposable disk images. Live physical USB raw writing remains gated pending disposable Windows VM verification of Win32 volume lock/dismount IOCTLs.
 
 ## Migration archive v1
 

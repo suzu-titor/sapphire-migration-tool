@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the isolated `sapphire-media-worker` binary and `media` library module with read-only disk inspection, pre-write ISO SHA-256 verification, pre-write device identity revalidation, system/internal-bus/backup/source disk refusal, dry-run mode, disconnect handling, and mandatory byte-for-byte readback verified on disposable disk images.
+- Enabled release symbol stripping (`strip = "symbols"`) and verified zero embedded host paths in release binaries built with `CARGO_ENCODED_RUSTFLAGS` path remapping.
 - Fixed Windows physical-disk inventory failing on UEFI systems with null partition access paths, and hardened volume discovery and verbatim path disk matching.
 - Added destination warnings in the desktop wizard when selecting the Windows system drive, a completed archive directory, or low-space partial resume targets, and cleared stale state on new scans.
 - Added remove buttons and destination-name disambiguation when adding multiple scan folders with matching names.
