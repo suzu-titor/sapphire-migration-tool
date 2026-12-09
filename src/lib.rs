@@ -3,10 +3,10 @@ pub mod bookmarks;
 #[cfg(feature = "encrypted-transport")]
 pub mod encrypted;
 pub mod linux;
+pub mod media;
 pub mod scanner;
 #[cfg(feature = "desktop")]
 pub mod session;
 pub mod storage;
-#[cfg(feature = "desktop")]
 pub mod volumes;
 pub mod workflow;

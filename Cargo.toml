@@ -33,11 +33,18 @@ required-features = ["desktop"]
 name = "sapphire-cli"
 path = "src/cli.rs"
 
+[[bin]]
+name = "sapphire-media-worker"
+path = "src/media_worker.rs"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target."cfg(windows)".build-dependencies]
 embed-resource = "3.0.12"
+
+[profile.release]
+strip = "symbols"
 
 [profile.test.package.scrypt]
 opt-level = 3
