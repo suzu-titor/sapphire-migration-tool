@@ -1,0 +1,13 @@
+Sapphire Migration Tool - Experimental Preview
+
+Use disposable test files only. Full Windows-to-Linux installation and recovery
+has not been validated in disposable Windows 10/11 and Linux desktop VMs.
+
+Physical USB flashing is disabled. Prepare a separate Linux installer USB using
+the distribution's official tools. Backup archives are plaintext directories.
+
+This installer and its executables are unsigned. Windows may show an unknown
+publisher or SmartScreen warning. Verify SHA256SUMS.txt before running.
+
+Source and AGPL-3.0-or-later license
+https://github.com/suzu-titor/sapphire-migration-tool/tree/v0.1.0-alpha.1

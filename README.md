@@ -12,6 +12,10 @@
 
 **Experimental alpha. Use disposable data for testing.** Full Windows-to-Ubuntu and Windows-to-Linux Mint installation and first-boot workflows still require end-to-end validation in disposable virtual machines.
 
+**[Download the Windows x64 installer](https://github.com/suzu-titor/sapphire-migration-tool/releases/download/v0.1.0-alpha.1/Sapphire-0.1.0-alpha.1-windows-x64-setup.exe)** · [Portable ZIP, checksums and release notes](https://github.com/suzu-titor/sapphire-migration-tool/releases/tag/v0.1.0-alpha.1)
+
+The experimental preview installs for your Windows user and includes uninstall support. The desktop shortcut is optional. The installer and binaries are unsigned, so Windows may show an unknown publisher or SmartScreen warning. Verify the download against `SHA256SUMS.txt` on the release page. Physical USB flashing remains disabled. Use separate backup and installer drives and disposable data during evaluation.
+
 ![Sapphire desktop wizard on Windows](docs/screenshots/welcome.jpg)
 
 <p align="center">
@@ -44,6 +48,8 @@
 Additional interface previews (captured with synthetic data): [Linux distribution selection](docs/screenshots/choose-linux.jpg) · [Archive verified & media preparation](docs/screenshots/archive-verified.jpg) · [Restoration complete](docs/screenshots/restore-complete.jpg).
 
 ## Build and launch
+
+To package Windows x64, install stable Rust, its Windows linker/toolchain and [Inno Setup](https://jrsoftware.org/isinfo.php). Run `./scripts/build-release.ps1 -Iscc 'path/to/ISCC.exe'`. The script builds all three binaries with encrypted CLI transport enabled, strips local build paths, creates the per-user setup and portable ZIP in `dist/`, and writes `SHA256SUMS.txt`. It uses the committed Cargo lockfile. Set `-Toolchain stable-x86_64-pc-windows-gnullvm` with LLVM MinGW on PATH when using that toolchain. Run `./scripts/test-installer.ps1 -Iscc 'path/to/ISCC.exe'` to exercise a disposable installation directory with a separate test AppId. This test runs on the current Windows host. Clean Windows VM validation remains pending. The corresponding AGPL source and build scripts are available from the release tag and GitHub's source archives.
 
 Build with a current stable Rust toolchain. On Windows, Sapphire supports both the MSVC C++ build tools (`stable-x86_64-pc-windows-msvc`) and LLVM-MinGW (`stable-x86_64-pc-windows-gnullvm`) and embeds a 7-size monochrome `.ico` plus Win32 `VERSIONINFO` metadata. On Linux, the graphical desktop wizard requires an active X11/Wayland session with OpenGL and an XDG desktop portal for native file dialogs; `sapphire-cli` builds without desktop GUI dependencies.
 

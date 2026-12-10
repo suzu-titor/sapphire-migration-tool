@@ -1,5 +1,20 @@
 # Handoff
 
+## Windows preview packaging, 2026-12-10
+
+- Continued from `46b0eaa`, with `1c5339b` in its history. Confirmed the old desktop EXE was 5,818,880 bytes. There were no remote releases or tags before selecting `v0.1.0-alpha.1`.
+- Inspected the uncommitted `swarm-packaging-21b9083c` draft. Its editable uninstall receipt trusted shortcut paths and publication could stop after replacing only part of the payload. Left the worktree intact and used Inno Setup 6.7.4 for the preview. The compiler download had a valid Pyrsys publisher signature. Sapphire assets remain unsigned.
+- Added `installer/sapphire.iss`, preview/release notices, `scripts/build-release.ps1` and `scripts/test-installer.ps1`. Setup installs per user without elevation, creates Start Menu shortcuts, offers an optional desktop shortcut, and registers uninstall support. The portable ZIP uses the same staged files. AGPL licensing and tagged corresponding source are retained.
+- Verified formatting, all-target/all-feature Clippy with warnings denied, and all 42 native Windows tests (30 library, 7 desktop, 1 media-worker integration, 4 CLI integration). Clippy reported an upstream future-compatibility notice for proc-macro-error2.
+- Built all-feature release binaries using stable Windows gnullvm and LLVM MinGW, with stripped symbols and remapped host paths. Desktop 5,819,904 bytes, CLI 1,809,408 bytes, media worker 1,056,256 bytes. Import inspection showed Windows system/UCRT dependencies. No host profile paths or credential markers were found in the binaries or installer. The only source user-path pattern was a synthetic `Users/test` fixture.
+- Packaging smoke test passed using a disposable directory and separate test AppId on the current Windows host. It verified installed file hashes, HKCU uninstall registration, Start Menu and optional desktop shortcuts, a Unicode synthetic backup/verify/restore with matching hashes, desktop window startup, uninstall cleanup and preservation of an unrelated user file. The first run exposed a test Start Menu group override issue, corrected by defining the test group at compilation.
+- This is directory and registration isolation on the host. A clean Windows guest installation remains unverified. VirtualBox 7.2.22 is installed, with one powered-off Arch Linux guest and no Windows guest ready. The user intends to provision Windows for further testing.
+- Physical USB writing remains disabled in HostPhysicalBackend. No host disk flashing, formatting or erasure was performed. Full Windows-to-Linux migration, bootable media preparation, physical disconnects and hostile concurrent filesystem behavior remain release limitations. Use disposable files only.
+- Release target is the public GitHub prerelease `v0.1.0-alpha.1`, with setup, portable ZIP and SHA256SUMS.txt. Verify actual publication using GitHub Release metadata and downloaded hashes. The README contains the direct setup URL.
+- The exact final production setup also passed installation into a fresh disposable directory, all installed-file hashes, CLI and desktop window startup, and uninstall with its temporary production registration cleaned up. Portable ZIP extraction and CLI startup passed. Setup is 4,862,245 bytes. This supplements the test AppId run and still does not establish clean Windows guest compatibility.
+
+The earlier implementation record follows. Its packaging and unpublished-binary statements describe the state before this update.
+
 Latest verified implementation commit: 1c5339b (pushed to `origin/main` at `https://github.com/suzu-titor/sapphire-migration-tool`).
 
 ## Current implementation state

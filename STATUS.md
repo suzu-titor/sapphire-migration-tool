@@ -2,6 +2,8 @@
 
 Sapphire is an alpha in active development.
 
+Windows preview packaging uses `installer/sapphire.iss` and `scripts/build-release.ps1` for a per-user x64 setup, optional desktop shortcut, uninstall support, portable ZIP and SHA-256 checksums. Physical USB writing remains disabled. See HANDOFF.md for packaging verification and outstanding clean Windows guest validation.
+
 | Area | Implemented |
 | --- | --- |
 | Desktop | OLED dark (`#0B0B0F` / `#111218` / `#171922`) and editorial light themes, adaptive monochrome split-circle identity, persistent stage navigation, subtle transitions with `Reduce motion`, scan consent, filterable application and file review, verified backup, and conflict-aware restore. A completed scan and selections can be saved locally. |
